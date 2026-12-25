@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#4f46e5" id="meta-theme-color" />
+  <meta name="description" content="Offline-first daily task tracker with categories, daily progress, past date history, and local device backups." />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="DayFlow" />
+  <title>DayFlow — Daily Task Tracker</title>
+
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./style.css" />
+
+  <!-- Apply saved theme before first paint to prevent flash -->
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('daily_tracker_theme');
+        var theme = saved || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', theme);
+        var meta = document.getElementById('meta-theme-color');
+        if (meta) meta.setAttribute('content', theme === 'dark' ? '#0f172a' : '#4f46e5');
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top App Header -->
+    <header class="app-header">
+      <div class="brand">
+        <img src="./icons/icon.svg" alt="" class="brand-logo" width="32" height="32" />
+        <div class="brand-text">
+          <h1 class="brand-title">DayFlow</h1>
+          <span class="brand-subtitle" id="header-subtitle">Daily Task Tracker</span>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button
+          type="button"
+          class="btn-install-header hidden"
+          id="btn-install-header"
+          aria-label="Install App"
+          title="Install DayFlow to your Home Screen"
+        >
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3v12"/>
+            <path d="M7 10l5 5 5-5"/>
+            <path d="M5 21h14"/>
+          </svg>
+          <span>Install</span>
+        </button>
+
+        <button
+          type="button"
+          class="icon-btn"
+          id="btn-theme-toggle"
+          aria-label="Toggle light or dark theme"
+          title="Switch theme"
+        >
+          <svg class="icon-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+          </svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="app-main">
+      <!-- ==================== TODAY / TASKS VIEW ==================== -->
+      <section id="view-tasks" class="view active" aria-label="Daily Tasks">
+        <!-- Date Navigation Bar -->
+        <div class="date-nav-card">
+          <button type="button" class="nav-arrow-btn" id="btn-prev-day" aria-label="Previous day" title="Previous day">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M15 18l-6-6 6-6"/>
+            </svg>
+          </button>
+
+          <label class="date-picker-trigger" for="date-picker-input" title="Jump to any date">
+            <span class="date-relative" id="date-relative-label">Today</span>
+            <span class="date-main-row">
+              <span class="date-display" id="date-display-label">Fri, 25 Dec 2026</span>
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="18" rx="2"/>
+                <path d="M16 2v4M8 2v4M3 10h18"/>
+              </svg>
+            </span>
+            <input type="date" id="date-picker-input" class="date-picker-native" aria-label="Select date" />
+          </label>
+
+          <button type="button" class="nav-arrow-btn" id="btn-next-day" aria-label="Next day" title="Next day">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 18l6-6-6-6"/>
+            </svg>
+          </button>
+        </div>
+
+        <!-- Return to Today Quick Pill -->
+        <div class="today-banner hidden" id="today-banner">
+          <span class="today-banner-text" id="today-banner-text">Viewing a past date</span>
+          <button type="button" class="btn-pill-today" id="btn-go-today">Jump to Today</button>
+        </div>
+
+        <!-- Daily Progress Card -->
+        <div class="progress-card" id="progress-card">
+          <div class="progress-top">
+            <div>
+              <p class="progress-label">Daily Progress</p>
+              <p class="progress-summary" id="progress-summary">0 of 0 completed</p>
+            </div>
+            <div class="progress-percent" id="progress-percent">0%</div>
+          </div>
+          <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress-track">
+            <div class="progress-fill" id="progress-fill" style="width: 0%"></div>
+          </div>
+          <div class="progress-cats" id="progress-cats"></div>
+        </div>
+
+        <!-- Horizontal Category Filter Bar -->
+        <div class="filter-bar-wrap" aria-label="Filter by category">
+          <div class="category-filter-bar" id="category-filter-bar" role="tablist">
+            <!-- Populated dynamically by app.js -->
+          </div>
+        </div>
+
+        <!-- Separate Status View Tabs -->
+        <div class="status-tabs" id="status-tabs" role="tablist" aria-label="Task status filter">
+          <button type="button" class="status-tab active" data-tab="pending" role="tab" aria-selected="true" id="tab-pending">
+            Pending <span class="tab-count" id="count-pending">0</span>
+          </button>
+          <button type="button" class="status-tab" data-tab="completed" role="tab" aria-selected="false" id="tab-completed">
+            Completed <span class="tab-count" id="count-completed">0</span>
+          </button>
+          <button type="button" class="status-tab" data-tab="all" role="tab" aria-selected="false" id="tab-all">
+            All <span class="tab-count" id="count-all">0</span>
+          </button>
+        </div>
+
+        <!-- Task Lists Container -->
+        <div class="task-lists-container" id="task-lists-container" aria-live="polite">
+          <!-- Populated dynamically by app.js -->
+        </div>
+      </section>
+
+      <!-- ==================== HISTORY VIEW ==================== -->
+      <section id="view-history" class="view" aria-label="History and Past Records">
+        <div class="view-header">
+          <h2 class="view-title">History</h2>
+          <p class="view-subtitle">Browse all saved days &amp; past records</p>
+        </div>
+
+        <div class="history-stats" id="history-stats">
+          <div class="stat-tile">
+            <span class="stat-value" id="stat-total-days">0</span>
+            <span class="stat-label">Days Tracked</span>
+          </div>
+          <div class="stat-tile">
+            <span class="stat-value stat-green" id="stat-total-done">0</span>
+            <span class="stat-label">Completed</span>
+          </div>
+          <div class="stat-tile">
+            <span class="stat-value stat-amber" id="stat-total-pending">0</span>
+            <span class="stat-label">Pending</span>
+          </div>
+        </div>
+
+        <div class="history-list" id="history-list">
+          <!-- Populated dynamically by app.js -->
+        </div>
+      </section>
+
+      <!-- ==================== SETTINGS & BACKUP VIEW ==================== -->
+      <section id="view-settings" class="view" aria-label="Backup and Settings">
+        <div class="view-header">
+          <h2 class="view-title">Backup &amp; Settings</h2>
+          <p class="view-subtitle">Local storage, exports &amp; app installation</p>
+        </div>
+
+        <!-- PWA Install Card -->
+        <div class="settings-card">
+          <div class="settings-card-header">
+            <div class="settings-icon-wrap icon-indigo">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="6" y="2" width="12" height="20" rx="2"/>
+                <path d="M12 18h.01"/>
+                <path d="M12 7v6M9.5 10.5L12 13l2.5-2.5"/>
+              </svg>
+            </div>
+            <div>
+              <h3 class="settings-card-title">Install App on Phone</h3>
+              <p class="settings-card-desc" id="install-status-text">Add DayFlow to your Home Screen for quick offline access.</p>
+            </div>
+          </div>
+          <button type="button" class="btn btn-primary btn-full" id="btn-install-settings">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3v12"/>
+              <path d="M7 10l5 5 5-5"/>
+              <path d="M5 21h14"/>
+            </svg>
+            <span id="btn-install-settings-label">Install App</span>
+          </button>
+          <p class="install-hint hidden" id="install-hint"></p>
+        </div>
+
+        <!-- Appearance Card -->
+        <div class="settings-card">
+          <div class="setting-row">
+            <div class="setting-row-left">
+              <div class="settings-icon-wrap icon-violet">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+                </svg>
+              </div>
+              <div>
+                <h3 class="settings-card-title">Dark Mode</h3>
+                <p class="settings-card-desc">Switch between light and dark themes</p>
+              </div>
+            </div>
+            <label class="toggle-switch" aria-label="Toggle Dark Mode">
+              <input type="checkbox" id="toggle-dark-mode" />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Data & Backup Card -->
+        <div class="settings-card">
+          <div class="settings-card-header">
+            <div class="settings-icon-wrap icon-emerald">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <ellipse cx="12" cy="5" rx="9" ry="3"/>
+                <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/>
+                <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>
+              </svg>
+            </div>
+            <div>
+              <h3 class="settings-card-title">Data &amp; Backup</h3>
+              <p class="settings-card-desc" id="storage-summary">0 dates · 0 tasks stored on this device</p>
+            </div>
+          </div>
+
+          <div class="backup-actions">
+            <button type="button" class="btn btn-secondary btn-full" id="btn-export-json">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <line x1="12" y1="15" x2="12" y2="3"/>
+              </svg>
+              <span>Download JSON Backup</span>
+            </button>
+
+            <button type="button" class="btn btn-secondary btn-full" id="btn-import-json">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="17 8 12 3 7 8"/>
+                <line x1="12" y1="3" x2="12" y2="15"/>
+              </svg>
+              <span>Import JSON Backup</span>
+            </button>
+            <input type="file" id="import-file-input" accept=".json,application/json" class="sr-only" />
+
+            <button type="button" class="btn btn-secondary btn-full" id="btn-export-csv">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                <polyline points="14 2 14 8 20 8"/>
+                <line x1="8" y1="13" x2="16" y2="13"/>
+                <line x1="8" y1="17" x2="16" y2="17"/>
+              </svg>
+              <span>Download CSV Report</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Offline & Storage Info Card -->
+        <div class="settings-card">
+          <div class="info-row">
+            <span class="info-label">Connection Status</span>
+            <span class="status-pill" id="network-status-pill">Online</span>
+          </div>
+          <div class="info-row">
+            <span class="info-label">Offline Cache</span>
+            <span class="info-value" id="sw-status-text">Initializing…</span>
+          </div>
+          <div class="info-row">
+            <span class="info-label">Device Storage Used</span>
+            <span class="info-value" id="storage-size-text">0 KB</span>
+          </div>
+          <div class="info-row">
+            <span class="info-label">Privacy</span>
+            <span class="info-value">100% On-Device</span>
+          </div>
+        </div>
+
+        <!-- Danger Zone -->
+        <div class="settings-card danger-card">
+          <div class="setting-row">
+            <div>
+              <h3 class="settings-card-title text-danger">Clear All Data</h3>
+              <p class="settings-card-desc">Permanently erase all saved tasks from this device.</p>
+            </div>
+            <button type="button" class="btn btn-danger-outline" id="btn-clear-all">Clear</button>
+          </div>
+        </div>
+
+        <p class="app-footer-note">DayFlow v1.0 · Zero servers · Zero tracking</p>
+      </section>
+    </main>
+
+    <!-- Floating Action Button (shown on Today/Tasks view) -->
+    <button type="button" class="fab" id="btn-fab-add" aria-label="Add new task" title="Add task">
+      <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <line x1="12" y1="5" x2="12" y2="19"/>
+        <line x1="5" y1="12" x2="19" y2="12"/>
+      </svg>
+    </button>
+
+    <!-- Bottom Navigation Bar -->
+    <nav class="bottom-nav" aria-label="Main Navigation">
+      <button type="button" class="bottom-nav-item active" data-view="tasks" aria-current="page">
+        <span class="nav-icon-wrap">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="18" rx="3"/>
+            <path d="M9 12l2 2 4-4"/>
+            <path d="M8 2v4M16 2v4"/>
+          </svg>
+        </span>
+        <span class="nav-label">Today</span>
+      </button>
+
+      <button type="button" class="bottom-nav-item" data-view="history">
+        <span class="nav-icon-wrap">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
+            <path d="M3 3v5h5"/>
+            <path d="M12 7v5l3 2"/>
+          </svg>
+        </span>
+        <span class="nav-label">History</span>
+      </button>
+
+      <button type="button" class="bottom-nav-item" data-view="settings">
+        <span class="nav-icon-wrap">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+        </span>
+        <span class="nav-label">Settings</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ==================== ADD / EDIT TASK MODAL (Bottom Sheet) ==================== -->
+  <div class="modal-backdrop hidden" id="task-modal" role="dialog" aria-modal="true" aria-labelledby="task-modal-title">
+    <div class="modal-sheet">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title" id="task-modal-title">New Task</h2>
+          <p class="modal-date-badge" id="task-modal-date">Today</p>
+        </div>
+        <button type="button" class="icon-btn" id="btn-close-task-modal" aria-label="Close">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+
+      <form id="task-form" novalidate>
+        <input type="hidden" id="task-edit-id" value="" />
+
+        <div class="form-group">
+          <label for="task-title-input" class="form-label">Task Title <span class="required">*</span></label>
+          <input
+            type="text"
+            id="task-title-input"
+            class="form-input"
+            placeholder="e.g., Practice 30 mins of coding"
+            maxlength="120"
+            required
+            autocomplete="off"
+          />
+          <p class="form-error hidden" id="task-title-error">Please enter a task title.</p>
+        </div>
+
+        <div class="form-group">
+          <span class="form-label">Category <span class="required">*</span></span>
+          <div class="chip-grid" id="category-picker" role="radiogroup" aria-label="Task category">
+            <!-- Populated dynamically by app.js -->
+          </div>
+        </div>
+
+        <div class="form-group">
+          <span class="form-label">Priority <span class="optional">(optional)</span></span>
+          <div class="priority-picker" id="priority-picker" role="radiogroup" aria-label="Task priority">
+            <button type="button" class="priority-chip active" data-priority="">None</button>
+            <button type="button" class="priority-chip" data-priority="low">Low</button>
+            <button type="button" class="priority-chip" data-priority="medium">Medium</button>
+            <button type="button" class="priority-chip" data-priority="high">High</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="task-note-input" class="form-label">Note <span class="optional">(optional)</span></label>
+          <textarea
+            id="task-note-input"
+            class="form-textarea"
+            rows="2"
+            maxlength="300"
+            placeholder="Add a short description or reminder…"
+          ></textarea>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" id="btn-cancel-task">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="btn-save-task">Add Task</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== CONFIRMATION MODAL ==================== -->
+  <div class="modal-backdrop hidden" id="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+    <div class="modal-dialog">
+      <h2 class="dialog-title" id="confirm-title">Confirm Action</h2>
+      <p class="dialog-message" id="confirm-message">Are you sure?</p>
+      <div class="dialog-actions" id="confirm-actions">
+        <button type="button" class="btn btn-secondary" id="btn-confirm-cancel">Cancel</button>
+        <button type="button" class="btn btn-danger" id="btn-confirm-ok">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== IMPORT CHOICE MODAL ==================== -->
+  <div class="modal-backdrop hidden" id="import-modal" role="dialog" aria-modal="true" aria-labelledby="import-title">
+    <div class="modal-dialog">
+      <h2 class="dialog-title" id="import-title">Restore Backup</h2>
+      <p class="dialog-message" id="import-message"></p>
+      <div class="import-choice-actions">
+        <button type="button" class="btn btn-primary btn-full" id="btn-import-merge">Merge with Existing Tasks</button>
+        <button type="button" class="btn btn-danger-outline btn-full" id="btn-import-replace">Replace All Existing Tasks</button>
+        <button type="button" class="btn btn-secondary btn-full" id="btn-import-cancel">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast hidden" id="toast" role="status" aria-live="polite">
+    <span class="toast-message" id="toast-message"></span>
+    <button type="button" class="toast-action hidden" id="toast-action"></button>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
